@@ -543,16 +543,16 @@ impl App {
         if self.pen { facts.push(style::fg("drawing wire", 214)); }
         if self.moving.is_some() { facts.push(style::fg("moving part", 213)); }
         let keys = "1-6 add   a all parts   w wire   p power   n challenge   ? help   q quit";
-        let version = format!("v{}", env!("CARGO_PKG_VERSION"));
+        let version = crust::version_tag("circuit", env!("CARGO_PKG_VERSION"));
         let width = |s: &str| crust::strip_ansi(s).chars().count();
-        let right = width(keys) + 3 + width(&version) + 1;
+        let right = width(keys) + 3 + width(&version);
         let mut left = format!(" {}", facts.join("   "));
         while facts.len() > 1 && width(&left) + right + 2 > cols {
             facts.pop();
             left = format!(" {}", facts.join("   "));
         }
         let pad = cols.saturating_sub(width(&left) + right).max(1);
-        format!("{left}{}{keys}   {} ", " ".repeat(pad), style::fg(&version, 245))
+        format!("{left}{}{keys}   {version}", " ".repeat(pad))
     }
 
     fn board_lines(&self, bw: usize, bh: usize) -> Vec<String> {
