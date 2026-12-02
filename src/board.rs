@@ -363,6 +363,27 @@ impl Board {
         true
     }
 
+    /// Lay a wire from `at` along `moves`: U, D, L or R a step, and a
+    /// number after a letter repeats it ("U5R8"). False at the first step
+    /// that cannot be laid.
+    pub fn lay(&mut self, mut at: (i32, i32), moves: &str) -> bool {
+        let mut it = moves.chars().peekable();
+        while let Some(c) = it.next() {
+            let dir = match c { 'U' => N, 'D' => S, 'L' => W, 'R' => E, _ => continue };
+            let mut n = 0;
+            while let Some(d) = it.peek().and_then(|d| d.to_digit(10)) {
+                n = n * 10 + d;
+                it.next();
+            }
+            for _ in 0..n.max(1) {
+                if !self.wire(at, dir) { return false; }
+                let (dx, dy) = offset(dir);
+                at = (at.0 + dx, at.1 + dy);
+            }
+        }
+        true
+    }
+
     /// Mark or unmark the four-way wire cell at `at` as a join.
     pub fn toggle_join(&mut self, at: (i32, i32)) -> bool {
         match self.cells.get_mut(&at) {
@@ -668,14 +689,8 @@ mod tests {
         assert_eq!(back.parts.iter().flatten().next().map(|p| p.kind), Some(Kind::Display));
     }
 
-    /// Lay wire from `at` along `moves` (U, D, L, R).
-    fn lay(b: &mut Board, mut at: (i32, i32), moves: &str) {
-        for c in moves.chars() {
-            let dir = match c { 'U' => N, 'D' => S, 'L' => W, _ => E };
-            assert!(b.wire(at, dir), "wire from {at:?} toward {c}");
-            let (dx, dy) = offset(dir);
-            at = (at.0 + dx, at.1 + dy);
-        }
+    fn lay(b: &mut Board, at: (i32, i32), moves: &str) {
+        assert!(b.lay(at, moves), "wire from {at:?} along {moves}");
     }
 
     #[test]

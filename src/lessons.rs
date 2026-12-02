@@ -8,6 +8,8 @@ pub struct Lesson {
     pub title: &'static str,
     pub text: &'static str,
     pub goal: &'static str,
+    /// Names that find it with `--find`, besides the title.
+    pub words: &'static [&'static str],
 }
 
 pub const LESSONS: [Lesson; 8] = [
@@ -19,6 +21,7 @@ holds the current down: (9 − 2) V ÷ 0.015 A is about 470 Ω. \
 Wire + to the resistor, the resistor to the arrow side, and the bar side back to −. Press p to power on. \
 Then try it without the resistor.",
         goal: "the LED glows with 5 to 25 mA.",
+        words: &[],
     },
     Lesson {
         title: "A transistor as a switch",
@@ -27,6 +30,7 @@ from the collector (c) to the emitter (e). \
 Put the LED and the 470 Ω resistor between + and the collector, and the emitter on −. \
 Then feed the base from + through the switch and the 10 kΩ resistor. Power on and press Space on the switch.",
         goal: "the switch turns the LED on through the transistor, carrying under a tenth of the LED's current, and off again.",
+        words: &[],
     },
     Lesson {
         title: "Make it blink",
@@ -36,6 +40,7 @@ resistor. Then they swap. That takes about 0.7 × 47 kΩ × 10 µF, a third of a
 For each side: LED and 470 Ω from + to a collector, 47 kΩ from + to a base, emitter to −. \
 Then a capacitor from each collector to the other transistor's base.",
         goal: "an LED blinks on and off three times, each half a tenth of a second to 3 seconds.",
+        words: &["blink", "blinker", "flasher", "astable", "multivibrator"],
     },
     Lesson {
         title: "Logic gates",
@@ -44,6 +49,7 @@ when a and b are both high. Like every chip it needs power: its + to the battery
 Wire each switch from + to one input, with a 10 kΩ resistor from that input to − so it reads low while the switch \
 is open. Then q through 470 Ω and the LED to −. Power on and try all four switch settings.",
         goal: "the LED follows the AND gate for all four switch settings.",
+        words: &[],
     },
     Lesson {
         title: "Count in binary",
@@ -52,6 +58,7 @@ Its outputs 1, 2, 4 and 8 show the count in binary: 13 is 8 + 4 + 1. \
 Wire + and − on both chips to the battery. \
 Then the clock's q to >, r to −, and each output through 470 Ω to an LED and on to −.",
         goal: "the LEDs count all the way to 15, all four lit, and start over.",
+        words: &["counter", "binary", "count"],
     },
     Lesson {
         title: "Numbers on a display",
@@ -60,6 +67,7 @@ on past 9 with A, b, C, d, E and F. \
 Wire + and − on all three chips. \
 Then the clock to the counter's >, r to −, and the counter's 1, 2, 4 and 8 to the display's 1, 2, 4 and 8.",
         goal: "the display shows all sixteen digits, 0 to F.",
+        words: &["display", "digit", "seven segment", "7 segment"],
     },
     Lesson {
         title: "The 555 timer",
@@ -69,6 +77,7 @@ A round takes about 0.7 × (10 kΩ + 2 × 68 kΩ) × 10 µF, one second. \
 Wire the 555's + and − to the battery. Then + to 10 kΩ to d, d to 68 kΩ to h, h to t, and t to the capacitor and on to −. \
 Then o through 470 Ω and the LED to −.",
         goal: "the 555 blinks the LED, each half a tenth of a second to 3 seconds.",
+        words: &["555", "timer"],
     },
     Lesson {
         title: "A stopwatch",
@@ -79,8 +88,184 @@ The clock at 10 Hz drives the first counter, and its display shows tenths. The A
 counter's r and the second counter's >, and the second display shows seconds. \
 All six chips need + and −, so run a + wire along the top and a − wire along the bottom.",
         goal: "one display counts tenths from 0 to 9 and the other reaches 3 seconds.",
+        words: &["stopwatch", "stop watch"],
     },
 ];
+
+/// A ready-built circuit, wired and powered on: what `--find` opens for
+/// a lesson that shows one idea working.
+pub struct Example {
+    pub title: &'static str,
+    pub text: &'static str,
+    /// Names that find it with `--find`, besides the title.
+    pub words: &'static [&'static str],
+    /// Where the cursor starts: on the part the panel should talk about.
+    pub cursor: (i32, i32),
+}
+
+pub const EXAMPLES: [Example; 5] = [
+    Example {
+        title: "An LED and its resistor",
+        text: "The battery pushes current through the resistor and the LED and back. The LED takes about 2 volts \
+and the 470 Ω resistor the other 7, which holds the current to about 15 mA. \
+Put the cursor on the resistor and press - to make it smaller: the LED glows brighter, and with too little \
+resistance it burns out.",
+        words: &["led", "resistor", "diode", "ohm's law", "ohms law"],
+        cursor: (27, 4),
+    },
+    Example {
+        title: "A voltage divider",
+        text: "Two equal resistors in a row share the battery's 9 volts, half each. The wire between them sits at \
+4.5 V, and the wire leading off to the right carries that voltage on. \
+Change one resistor with + or - and the middle follows the ratio of the two.",
+        words: &["divider", "potential divider", "resistors in series", "series resistors"],
+        cursor: (30, 9),
+    },
+    Example {
+        title: "A capacitor charging",
+        text: "The capacitor fills through the 22 kΩ resistor. At first the current rushes in. As the capacitor's \
+voltage rises toward the battery's, the current slows. After 22 kΩ × 47 µF, about one second, it is two thirds \
+full. The bars below show its voltage climbing. Press p twice to empty it and watch again.",
+        words: &["capacitor", "charging", "charge", "rc circuit", "time constant"],
+        cursor: (26, 10),
+    },
+    Example {
+        title: "A transistor switch",
+        text: "A small current into the base (b) lets a big current flow from the collector (c) to the emitter (e). \
+The switch feeds the base through 10 kΩ, under 1 mA, and the LED gets about 15 mA. \
+Put the cursor on the switch and press Space to turn the LED off and on.",
+        words: &["transistor", "transistor switch", "npn"],
+        cursor: (30, 11),
+    },
+    Example {
+        title: "An AND gate",
+        text: "The AND gate's output q is high only when both inputs, a and b, are high. Each switch joins an input \
+to +, and the 10 kΩ resistor under it pulls the input down to − while the switch is open. The gate takes its \
+own power from the battery. Where a wire crosses another with no dot, they do not touch. \
+Flip either switch with Space and the LED goes out.",
+        words: &["logic gate", "logic gates", "and gate", "gate", "logic"],
+        cursor: (31, 10),
+    },
+];
+
+fn put(b: &mut Board, kind: Kind, x: i32, y: i32, f: impl Fn(&mut Part)) {
+    let mut p = Part::new(kind, x, y);
+    f(&mut p);
+    b.place(p);
+}
+
+/// Example `n`, every part placed and every wire laid.
+pub fn example(n: usize) -> Board {
+    let mut b = Board::default();
+    let stand = |p: &mut Part| p.orient = 2;
+    let ohms = |v: f64| move |p: &mut Part| p.value = v;
+    let standing = |v: f64| move |p: &mut Part| { p.orient = 2; p.value = v; };
+    let closed = |p: &mut Part| { p.orient = 2; p.closed = true; };
+    match n {
+        0 => {
+            put(&mut b, Kind::Battery, 4, 10, stand);
+            put(&mut b, Kind::Resistor, 14, 4, |_| {});
+            put(&mut b, Kind::Led, 26, 4, |_| {});
+            b.lay((5, 9), "U5R8");
+            b.lay((17, 4), "R8");
+            b.lay((29, 4), "R4D12L28U5");
+        }
+        1 => {
+            put(&mut b, Kind::Battery, 4, 10, stand);
+            put(&mut b, Kind::Resistor, 19, 6, standing(10_000.0));
+            put(&mut b, Kind::Resistor, 19, 12, standing(10_000.0));
+            b.lay((5, 9), "U5R15D");
+            b.lay((20, 7), "D4");
+            b.lay((20, 9), "R10");
+            b.lay((20, 13), "D3L15U5");
+        }
+        2 => {
+            put(&mut b, Kind::Battery, 4, 10, stand);
+            put(&mut b, Kind::Resistor, 14, 4, ohms(22_000.0));
+            put(&mut b, Kind::Capacitor, 25, 10, standing(47e-6));
+            b.lay((5, 9), "U5R8");
+            b.lay((17, 4), "R9D5");
+            b.lay((26, 11), "D5L21U5");
+        }
+        3 => {
+            put(&mut b, Kind::Battery, 4, 9, stand);
+            put(&mut b, Kind::Switch, 14, 5, closed);
+            put(&mut b, Kind::Resistor, 14, 8, standing(10_000.0));
+            put(&mut b, Kind::Led, 29, 4, stand);
+            put(&mut b, Kind::Resistor, 29, 7, stand);
+            put(&mut b, Kind::Npn, 29, 11, |_| {});
+            b.lay((5, 8), "U6R25");
+            b.lay((5, 10), "D6R25");
+            b.lay((15, 2), "D2");
+            b.lay((15, 6), "D");
+            b.lay((15, 9), "D2R13");
+            b.lay((30, 2), "D");
+            b.lay((30, 5), "D");
+            b.lay((30, 8), "D2");
+            b.lay((30, 12), "D4");
+        }
+        4 => {
+            put(&mut b, Kind::Battery, 4, 11, stand);
+            put(&mut b, Kind::And, 30, 10, |_| {});
+            put(&mut b, Kind::Switch, 19, 5, closed);
+            put(&mut b, Kind::Switch, 9, 5, closed);
+            put(&mut b, Kind::Resistor, 13, 15, standing(10_000.0));
+            put(&mut b, Kind::Resistor, 24, 15, standing(10_000.0));
+            put(&mut b, Kind::Resistor, 38, 10, |_| {});
+            put(&mut b, Kind::Led, 44, 10, |p| p.color = LedColor::Green);
+            b.lay((5, 10), "U8R28");
+            b.lay((5, 12), "D8R43");
+            b.lay((33, 9), "U7");
+            b.lay((33, 11), "D9");
+            // a from the first switch, b from the second.
+            b.lay((31, 9), "L11");
+            b.lay((20, 2), "D2");
+            b.lay((20, 6), "D3");
+            b.lay((31, 11), "L21");
+            b.lay((10, 2), "D2");
+            b.lay((10, 6), "D5");
+            // The resistors that pull each input down; a's crosses b's wire.
+            b.lay((14, 11), "D3");
+            b.lay((14, 16), "D4");
+            b.lay((25, 9), "D5");
+            b.lay((25, 16), "D4");
+            b.lay((34, 10), "R3");
+            b.lay((41, 10), "R2");
+            b.lay((47, 10), "RD10");
+        }
+        _ => {}
+    }
+    b
+}
+
+/// What `--find` opened.
+#[derive(Debug, PartialEq)]
+pub enum Found {
+    Example(usize),
+    /// Challenge 1 and up, as `mode` counts them.
+    Challenge(usize),
+}
+
+/// What the text `q` names. A title or word scores its length when the
+/// text holds it, or the text's length when it holds the text, and the
+/// best score wins. On a tie an example, ready to run, comes first.
+pub fn find(q: &str) -> Option<Found> {
+    let q = q.trim().to_lowercase().replace('-', " ");
+    let score = |title: &str, words: &[&str]| {
+        std::iter::once(title.to_lowercase())
+            .chain(words.iter().map(|w| w.to_string()))
+            .map(|w| if q.contains(&w) { w.len() } else if q.len() >= 3 && w.contains(&q) { q.len() } else { 0 })
+            .max()
+            .unwrap_or(0)
+    };
+    let all = EXAMPLES.iter().enumerate().map(|(i, e)| (score(e.title, e.words), Found::Example(i)))
+        .chain(LESSONS.iter().enumerate().map(|(i, l)| (score(l.title, l.words), Found::Challenge(i + 1))));
+    let mut best = (0, None);
+    for (s, found) in all {
+        if s > best.0 { best = (s, Some(found)); }
+    }
+    best.1
+}
 
 /// The parts a challenge starts with, laid out and waiting for wires.
 pub fn starter(n: usize) -> Board {
@@ -291,16 +476,9 @@ impl Progress {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::board::{offset, E, N, S, W};
 
-    /// Lay wire from `at` along `moves` (U, D, L, R), each step joining.
-    fn path(b: &mut Board, mut at: (i32, i32), moves: &str) {
-        for c in moves.chars() {
-            let dir = match c { 'U' => N, 'D' => S, 'L' => W, _ => E };
-            assert!(b.wire(at, dir), "wire from {at:?} toward {c}");
-            let (dx, dy) = offset(dir);
-            at = (at.0 + dx, at.1 + dy);
-        }
+    fn path(b: &mut Board, at: (i32, i32), moves: &str) {
+        assert!(b.lay(at, moves), "wire from {at:?} along {moves}");
     }
 
     fn part(b: &mut Board, kind: Kind, x: i32, y: i32, orient: u8, f: impl Fn(&mut Part)) {
@@ -326,6 +504,60 @@ mod tests {
         let (plus, minus) = (pins[pins.len() - 2], pins[pins.len() - 1]);
         path(b, plus, &"U".repeat(plus.1 as usize));
         path(b, minus, &"D".repeat(30 - minus.1 as usize));
+    }
+
+    #[test]
+    fn names_find_examples_and_challenges() {
+        assert_eq!(find("an LED with a resistor"), Some(Found::Example(0)));
+        assert_eq!(find("Voltage divider"), Some(Found::Example(1)));
+        assert_eq!(find("capacitor charging"), Some(Found::Example(2)));
+        assert_eq!(find("a transistor switch"), Some(Found::Example(3)));
+        assert_eq!(find("Logic gates"), Some(Found::Example(4)));
+        assert_eq!(find("Light an LED"), Some(Found::Challenge(1)));
+        assert_eq!(find("a transistor as a switch"), Some(Found::Challenge(2)));
+        assert_eq!(find("the 555 timer"), Some(Found::Challenge(7)));
+        assert_eq!(find("stopwatch"), Some(Found::Challenge(8)));
+        assert_eq!(find("a teleporter"), None);
+    }
+
+    /// Example `n` with the power on for `secs` seconds.
+    fn powered(n: usize, secs: f64) -> (crate::board::Net, Sim) {
+        let net = example(n).net();
+        let mut sim = Sim::new(&net.circuit);
+        for _ in 0..(secs * 1000.0) as usize { sim.step(&net.circuit, 1e-3); }
+        (net, sim)
+    }
+
+    fn current(net: &crate::board::Net, sim: &Sim, is: fn(&Dev) -> bool) -> f64 {
+        let i = net.circuit.devs.iter().position(is).expect("the part is there");
+        sim.current[i]
+    }
+
+    #[test]
+    fn every_example_works() {
+        let led = |d: &Dev| matches!(d, Dev::Led { .. });
+        let (net, sim) = powered(0, 0.1);
+        let i = current(&net, &sim, led);
+        assert!((0.005..0.025).contains(&i), "the LED carries {i} A");
+
+        let (net, sim) = powered(1, 0.1);
+        let v = sim.v[net.node_of[&EXAMPLES[1].cursor]];
+        assert!((v - 4.5).abs() < 0.1, "the divider's middle is at {v} V");
+
+        let b = example(2);
+        let (net, sim) = powered(2, 1.03);
+        let pins = b.parts.iter().flatten().find(|p| p.kind == Kind::Capacitor).expect("a capacitor").pins();
+        let v = sim.v[net.node_of[&pins[0]]] - sim.v[net.node_of[&pins[1]]];
+        assert!((5.0..6.5).contains(&v), "after one time constant the capacitor holds {v} V");
+
+        let (net, sim) = powered(3, 0.1);
+        let lit = current(&net, &sim, led);
+        let switch = current(&net, &sim, |d| matches!(d, Dev::Switch { .. }));
+        assert!(lit > 0.01 && switch < lit / 10.0, "LED {lit} A, base {switch} A");
+
+        let (net, sim) = powered(4, 0.1);
+        assert!(current(&net, &sim, led) > 0.005, "both switches on, so the LED is lit");
+        assert_ne!(net.node_of[&(25, 10)], net.node_of[&(24, 11)], "a's resistor crosses b's wire without joining it");
     }
 
     #[test]

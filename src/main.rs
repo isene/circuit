@@ -8,6 +8,8 @@
 
 mod board;
 mod lessons;
+#[cfg(not(target_os = "wasi"))]
+mod shot;
 mod sim;
 
 use std::collections::{HashMap, VecDeque};
@@ -17,7 +19,7 @@ use std::time::{Duration, Instant};
 use board::{Board, Cell, Kind, Net, Part, E, JOIN, N, S, W};
 use crust::cursor::Cursor;
 use crust::{style, Crust, Input, Pane};
-use lessons::{Progress, LESSONS};
+use lessons::{Found, Progress, EXAMPLES, LESSONS};
 use sim::{Dev, LedColor, Logic, Sim, LED_FULL};
 
 /// Width of the panel on the right.
@@ -37,7 +39,12 @@ fn main() {
     if args.iter().any(|a| a == "-h" || a == "--help") {
         println!("circuit — build circuits in the terminal and watch them work (Fe2O3 suite)");
         println!();
-        println!("Usage: circuit");
+        println!("Usage: circuit [--find TEXT]");
+        println!("       circuit --png FILE [--find TEXT] [--size 120x50]");
+        println!();
+        println!("--find opens a challenge or a ready-built example by name: \"LED\", \"voltage divider\",");
+        println!("\"capacitor\", \"transistor switch\", \"logic gate\", \"555 timer\", \"stopwatch\".");
+        println!("--png writes the screen as a picture, 10 x 20 pixels a cell, and exits.");
         println!();
         println!("Place batteries, resistors, capacitors, LEDs, switches, transistors, logic gates,");
         println!("clocks, counters, displays and 555 timers, wire them up and power on. Eight");
@@ -49,11 +56,24 @@ fn main() {
         println!("circuit {}", env!("CARGO_PKG_VERSION"));
         return;
     }
+    let flag = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1));
+    if args.iter().any(|a| a == "--png") {
+        std::process::exit(png(flag("--png"), flag("--find"), flag("--size")));
+    }
 
     Crust::init();
     Crust::set_app_identity("Circuit");
     Crust::clear_screen();
-    let mut app = App::new();
+    let mut app = App::new(true);
+    if let Some(q) = flag("--find") {
+        if app.open(q) {
+            let (cols, rows) = Crust::terminal_size();
+            let (bw, bh) = board_size(cols as usize, rows as usize);
+            app.centre(bw, bh);
+        } else {
+            app.note = Some(format!("Nothing here is called {q}. Try LED, voltage divider, capacitor, transistor, logic gate or a challenge's name."));
+        }
+    }
     app.render();
     loop {
         let running = app.power && !app.steady;
@@ -100,14 +120,19 @@ struct App {
     dirty: bool,
     /// A pressed button and when it lets go.
     release: Option<(usize, Instant)>,
+    /// The ready-built example on the board, if one is: it is never saved
+    /// and never ticks off a challenge.
+    example: Option<usize>,
+    /// Boards are read from and kept in ~/.circuit. Off for a picture.
+    saved: bool,
 }
 
 impl App {
-    fn new() -> App {
-        let mode = std::fs::read_to_string(dir().join("mode")).ok()
-            .and_then(|s| s.trim().parse().ok()).filter(|&m| m <= LESSONS.len()).unwrap_or(1);
-        let done = std::fs::read_to_string(dir().join("done")).unwrap_or_default();
-        let board = load(mode);
+    fn new(saved: bool) -> App {
+        let read = |name: &str| if saved { std::fs::read_to_string(dir().join(name)).ok() } else { None };
+        let mode = read("mode").and_then(|s| s.trim().parse().ok()).filter(|&m| m <= LESSONS.len()).unwrap_or(1);
+        let done = read("done").unwrap_or_default();
+        let board = if saved { load(mode) } else { lessons::starter(mode) };
         let net = board.net();
         let mut app = App {
             board, mode, cur: (2, 2), view: (0, 0), pen: false, moving: None, power: false,
@@ -115,15 +140,46 @@ impl App {
             progress: Progress::default(),
             done: (0..=LESSONS.len()).map(|i| done.split_whitespace().any(|d| d == i.to_string())).collect(),
             note: None, reset_armed: false, shown: Default::default(), rows: Vec::new(), look: Vec::new(), carry: HashMap::new(), dirty: true,
-            release: None,
+            release: None, example: None, saved,
         };
         app.changed();
         app
     }
 
+    /// Open what `q` names: an example, built and with the power on, or a
+    /// challenge. False when nothing is called that.
+    fn open(&mut self, q: &str) -> bool {
+        match lessons::find(q) {
+            Some(Found::Example(e)) => {
+                self.example = Some(e);
+                self.board = lessons::example(e);
+                self.cur = EXAMPLES[e].cursor;
+                self.power = true;
+            }
+            Some(Found::Challenge(n)) => {
+                self.mode = n;
+                self.board = if self.saved { load(n) } else { lessons::starter(n) };
+            }
+            None => return false,
+        }
+        self.changed();
+        true
+    }
+
+    /// Put the middle of what is on the board in the middle of a board
+    /// view `bw` × `bh` cells.
+    fn centre(&mut self, bw: usize, bh: usize) {
+        let keys = || self.board.cells.keys();
+        if let (Some(x0), Some(x1), Some(y0), Some(y1)) = (keys().map(|c| c.0).min(), keys().map(|c| c.0).max(),
+            keys().map(|c| c.1).min(), keys().map(|c| c.1).max()) {
+            self.view = ((x0 + x1) / 2 - bw as i32 / 2, (y0 + y1) / 2 - bh as i32 / 2);
+        }
+    }
+
     fn save(&self) {
+        if !self.saved { return; }
         let _ = std::fs::create_dir_all(dir());
-        let _ = std::fs::write(board_path(self.mode), self.board.to_text());
+        if self.example.is_none() { let _ = std::fs::write(board_path(self.mode), self.board.to_text()); }
         let _ = std::fs::write(dir().join("mode"), self.mode.to_string());
         let done: Vec<String> = (1..self.done.len()).filter(|&i| self.done[i]).map(|i| i.to_string()).collect();
         let _ = std::fs::write(dir().join("done"), done.join(" "));
@@ -143,6 +199,7 @@ impl App {
 
     fn set_mode(&mut self, mode: usize) {
         self.save();
+        self.example = None;
         self.mode = mode;
         self.board = load(mode);
         self.power = false;
@@ -155,12 +212,18 @@ impl App {
 
     /// Run the solver for the time that passed since the last tick.
     fn tick(&mut self) {
-        let Some(sim) = self.sim.as_mut() else { return };
         let now = Instant::now();
         let steps = now.duration_since(self.last).as_millis().clamp(1, 250) as usize;
         self.last = now;
+        self.run(steps);
+    }
+
+    /// Run the solver `steps` milliseconds.
+    fn run(&mut self, steps: usize) {
+        let Some(sim) = self.sim.as_mut() else { return };
+        let now = Instant::now();
         let mut moved = 0.0f64;
-        let checking = self.mode > 0 && !self.done[self.mode];
+        let checking = self.mode > 0 && !self.done[self.mode] && self.example.is_none();
         let mut met = false;
         for _ in 0..steps {
             moved = moved.max(sim.step(&self.net.circuit, DT));
@@ -271,7 +334,11 @@ impl App {
             "N" => self.set_mode((self.mode + LESSONS.len()) % (LESSONS.len() + 1)),
             "R" => {
                 if self.reset_armed {
-                    self.board = if self.mode == 0 { Board::default() } else { lessons::starter(self.mode) };
+                    self.board = match self.example {
+                        Some(e) => lessons::example(e),
+                        None if self.mode == 0 => Board::default(),
+                        None => lessons::starter(self.mode),
+                    };
                     self.reset_armed = false;
                     self.changed();
                 } else {
@@ -458,8 +525,7 @@ impl App {
     fn render(&mut self) {
         let (cols, rows) = Crust::terminal_size();
         let (cols, rows) = (cols as usize, rows as usize);
-        let bw = cols.saturating_sub(INFO_W).max(20);
-        let bh = rows.saturating_sub(1).max(4);
+        let (bw, bh) = board_size(cols, rows);
         // Keep the cursor in view.
         let (bwi, bhi) = (bw as i32, bh as i32);
         if self.cur.0 < self.view.0 + 1 { self.view.0 = self.cur.0 - 1; }
@@ -527,13 +593,19 @@ impl App {
         out
     }
 
-    fn header(&self, cols: usize) -> String {
-        let title = if self.mode == 0 {
+    fn title(&self) -> String {
+        if let Some(e) = self.example {
+            format!("Example: {}", EXAMPLES[e].title)
+        } else if self.mode == 0 {
             "Free build".to_string()
         } else {
             let tick = if self.done[self.mode] { " ✓" } else { "" };
             format!("Challenge {}: {}{tick}", self.mode, LESSONS[self.mode - 1].title)
-        };
+        }
+    }
+
+    fn header(&self, cols: usize) -> String {
+        let title = self.title();
         let power = match &self.sim {
             Some(_) if self.power && self.steady => style::fg("● on, settled", 46),
             Some(s) if self.power => style::fg(&format!("● on {:.1} s", s.t), 46),
@@ -746,7 +818,11 @@ impl App {
     fn info(&self, width: usize) -> String {
         let w = width.saturating_sub(3);
         let mut l: Vec<String> = vec![String::new()];
-        if self.mode == 0 {
+        if let Some(e) = self.example {
+            l.push(style::bold(&self.title()));
+            l.push(String::new());
+            l.extend(wrap(EXAMPLES[e].text, w));
+        } else if self.mode == 0 {
             l.push(style::bold("Free build"));
             l.extend(wrap("Build anything you like. Press n to pick a challenge.", w));
         } else {
@@ -939,6 +1015,61 @@ const HELP: &str = "
   4k7 is 4.7 kΩ, 10µ is 10 µF, 9V0 is 9 V.
 
   Any key closes this.";
+
+/// The board's width and height on a screen of `cols` × `rows`; the
+/// panel takes the rest of the width, and the top bar one row.
+fn board_size(cols: usize, rows: usize) -> (usize, usize) {
+    (cols.saturating_sub(INFO_W).max(20), rows.saturating_sub(1).max(4))
+}
+
+/// `--png FILE`: the screen as a picture, as someone who opens circuit
+/// with this `--find` first sees it. An example gets a second and a half
+/// of power, a tick at a time as on screen, and sits in the middle of the
+/// board. Nothing is read from ~/.circuit or written there.
+#[cfg(not(target_os = "wasi"))]
+fn png(out: Option<&String>, find: Option<&String>, size: Option<&String>) -> i32 {
+    let Some(out) = out else { eprintln!("--png needs a file name"); return 2 };
+    let mut app = App::new(false);
+    if let Some(q) = find {
+        if !app.open(q) { eprintln!("nothing is called {q}"); return 2; }
+    }
+    let (cols, rows) = size.and_then(|s| {
+        let (a, b) = s.split_once('x')?;
+        Some((a.parse::<usize>().ok()?, b.parse::<usize>().ok()?))
+    }).unwrap_or((120, 50));
+    let (cols, rows) = (cols.max(60), rows.max(5));
+    for _ in 0..15 {
+        if app.power && !app.steady { app.run(TICK_MS as usize); }
+    }
+    let (bw, bh) = board_size(cols, rows);
+    app.centre(bw, bh);
+    app.carry = app.carrying();
+    let mut screen = shot::Screen::new(cols, rows);
+    screen.write(0, 0, cols, &app.header(cols), 255, 236);
+    for (r, line) in app.board_lines(bw, bh).iter().enumerate() {
+        screen.write(0, r + 1, bw, line, 252, 16);
+    }
+    let info = app.info(cols - bw);
+    let mut lines = info.lines();
+    for r in 0..bh {
+        screen.write(bw, r + 1, cols - bw, lines.next().unwrap_or(""), 252, 234);
+    }
+    let picture = match screen.png() {
+        Ok(p) => p,
+        Err(e) => { eprintln!("{e}"); return 1; }
+    };
+    eprintln!("{} ({}x{} px)", app.title(), cols * shot::CELL.0, rows * shot::CELL.1);
+    match std::fs::write(out, picture) {
+        Ok(()) => 0,
+        Err(e) => { eprintln!("{out}: {e}"); 1 }
+    }
+}
+
+#[cfg(target_os = "wasi")]
+fn png(_: Option<&String>, _: Option<&String>, _: Option<&String>) -> i32 {
+    eprintln!("--png needs circuit on your own machine, not in a web page");
+    2
+}
 
 /// A voltage as a wire colour: gray near zero, green steps up to the
 /// battery's voltage, red steps below zero.

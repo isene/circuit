@@ -47,6 +47,27 @@ Part of the [Fe₂O₃ suite](https://isene.github.io/fe2o3/). Built on
 `n` steps through them, and a free board is always there for building
 anything else. Every board is kept in `~/.circuit/` when you quit.
 
+## Start on a circuit
+
+```bash
+circuit                                  # the free board, as you left it
+circuit --find "voltage divider"         # open a ready-built example, powered on
+circuit --find 555                       # open a challenge by name
+circuit --png led.png --find led --size 160x45
+```
+
+`--find` opens one of five ready-built examples: an LED and its resistor,
+a voltage divider, a capacitor charging, a transistor switch and an AND
+gate. Any other word that names a challenge ("blink", "counter",
+"display", "stopwatch") opens that challenge. If nothing matches, circuit
+opens as usual and says so. An example is never saved over your boards.
+
+`--png FILE` draws the screen into a picture, 10 × 20 pixels a cell, after
+the circuit has run for a moment and shows its live voltages, then exits.
+It needs no terminal, reads nothing from `~/.circuit/`, and uses the
+DejaVu Sans Mono font. The size is in columns and rows, 120x50 when not
+given.
+
 ## Keys
 
 | Key | Action |
